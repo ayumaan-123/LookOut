@@ -1,0 +1,84 @@
+{
+  "summary": "Lookout full-stack review: warning-free Vite production build; 18/18 backend tests passed, plus 17/17 rerun after extending secret scan to dist. Browser-tested desktop 1920x800 and mobile 390x844. Core discovery flows pass; mobile building access, mobile run controls, and unsupported-WebGL fallback fail. No application errors in normal WebGL flows.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Mobile city badges / Lite map",
+        "issue": "At 390x844, HUD intercepts 4/8 3D badge centers (NSP, State, Watchtower, Private). In Lite, 5/8 centers are blocked with expanded history (NSP, State, Library, Opportunities, Cafeteria). Collapsing history still leaves NSP, State and Cafeteria blocked. Verified using elementFromPoint; these are actual overlay interception failures, not missing selectors.",
+        "selector": "[data-testid^='building-'], [data-testid^='lite-building-']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "Mobile ControlBar",
+        "issue": "Restart and Pause/Resume disappear at mobile width. App.css:187 hides .control-actions with no alternate controls. Both buttons report is_visible=False at 390x844.",
+        "selector": "[data-testid='restart-run-button'], [data-testid='pause-run-button']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "CityScene / application root",
+        "issue": "Simulating unavailable WebGL produces uncaught 'Error creating WebGL context.', empty body text, and no Lite toggle. Canvas has neither an error boundary nor an accessible fallback; the complete app unmounts instead of offering Lite mode.",
+        "selector": "[data-testid='three-dimensional-city-view'], [data-testid='lite-view-toggle-button']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "Drawer and profile close controls",
+        "issue": "Each dialog contains one close button without data-testid (sheet.jsx:50, dialog.jsx:37). Other inspected interactive controls have unique IDs; no duplicates detected.",
+        "selector": "[data-testid='plan-drawer'] button:not([data-testid]), [data-testid='profile-modal'] button:not([data-testid])",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "3D city desktop",
+        "issues": [
+          "Fixed percentage badge positions do not track their 3D landmarks: Town Hall label sits in front below the Opportunities hub rather than over the central dome, and Watchtower badge floats in sky far from its tower. CityScene.jsx:8-10 hardcodes screen positions unrelated to projected building coordinates. These same positions also cause mobile HUD collisions.",
+          "Mobile has no horizontal document overflow (390px scroll width), but identity HUD and run bar overlap at their boundary and large portions of the city are hidden behind fixed overlays."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_tinyfish_route.py",
+    "/app/tests/lookout_ui_flow.py",
+    "/app/tests/lookout_mobile_checks.py",
+    "/app/test_reports/pytest/lookout_results.xml",
+    "/app/test_reports/pytest/lookout_security_results.xml"
+  ],
+  "action_items": [
+    "Add a WebGL creation error boundary/fallback that preserves the HUD and switches to Lite mode.",
+    "Reserve usable mobile city space and rearrange badges/Lite landmarks outside HUD and history regions; test real pointer hit targets without relying on force clicks.",
+    "Expose mobile Restart and Pause/Resume controls.",
+    "Project DOM badges from landmark world coordinates rather than hardcoded percentage positions.",
+    "Synchronize replay building/system statuses with actual run progress or explicitly identify them as final snapshot statuses.",
+    "Pass paused state into transit and reset scene animation progress on Restart if run controls are intended to govern the whole simulation.",
+    "Add unique test IDs to dialog close buttons."
+  ],
+  "critical_code_review_comments": [
+    "mockRun.ts building status strings always say Run complete/found/idle. They remain unchanged during Restart and replay progress; screenshot shows 'Replay running · 38%' while Town Hall says 'Run complete'. SystemPanel likewise always says '4 / 4 processed' independently of progress.",
+    "CityGround TransitPod ignores paused; only OfficeAgents receives paused. Pause freezes replay events/office agents but not the train. Restart resets only eventCount/paused, not OfficeAgent progress refs or clock-based transit. This is source-review evidence, not a measured animation reset assertion.",
+    "Frontend source/public/dist scan confirms configured backend secret and TINYFISH_API_KEY identifier absent. Both .env files are ignored and not tracked; .env.example lists empty variable names only. Procedural scene contains no GLTF/textures. README accurately distinguishes real single-source connector from replay/mock and planned orchestration.",
+    "Backend tests emit existing FastAPI on_event deprecation warnings; production frontend build emits no warnings. No functional backend failure reproduced."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_tinyfish_route.py",
+    "/app/tests/lookout_ui_flow.py",
+    "/app/tests/lookout_mobile_checks.py",
+    "/app/test_reports/iteration_2.json",
+    "/app/test_reports/pytest/lookout_results.xml",
+    "/app/test_reports/pytest/lookout_security_results.xml"
+  ],
+  "success_rate": {
+    "backend": "100% (18/18; additional non-live rerun 17/17)",
+    "frontend": "73% (8/11 grouped checks: normal rendering, themes, desktop run controls, modes, plan/kits, local profile, desktop Lite/building links, HUD panels passed; mobile accessibility, WebGL fallback, full test-ID coverage failed)"
+  },
+  "test_credentials": "No authentication flows exist in tested Lookout UI; no account credentials used. Existing server TinyFish key used without disclosure.",
+  "seed_data_creation": "None. Only disposable browser-local profile changed; no user/seed/database data mutated.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Real Live returned {ok:true,status:200,sampleTitle:'National Scholarship Portal: NSP'} in pytest and browser. MOCKED: isolated backend failure tests, one browser 429 response for fallback, and unavailable-WebGL browser capability simulation. Replay/Mock are intentionally MOCKED local snapshots. Normal browser runs had zero pageerrors; screenshot ReadPixels warnings ignored. All four source/deadline/verified fields and four read-only kits checked; all 16 desktop building links opened drawers. Theme cycle changed after 5.2s. Profile fields persisted across reload and altered NSP score without API calls. Initial profile timeout was test timing (clicked before drawer exit animation); wait_for(state='hidden') corrected it and retest passed. Wait 500ms after drawer opens before screenshot. Saved Python files expose async run_checks(page) for browser runner use; executed browser scripts used corresponding flows. No production implementation changed."
+}

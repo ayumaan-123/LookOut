@@ -130,7 +130,7 @@ def test_frontend_contains_no_backend_key():
     key = os.environ.get("TINYFISH_API_KEY")
     assert key, "Backend secret must be configured for leak scan"
     files = [ROOT / "frontend/.env"]
-    for directory in (ROOT / "frontend/src", ROOT / "frontend/public", ROOT / "frontend/build"):
+    for directory in (ROOT / "frontend/src", ROOT / "frontend/public", ROOT / "frontend/build", ROOT / "frontend/dist"):
         if directory.exists():
             files.extend(path for path in directory.rglob("*") if path.is_file())
     for path in files:
