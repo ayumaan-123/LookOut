@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import suppress
 from fastapi import FastAPI, APIRouter, Query
+import httpx
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -57,10 +58,85 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
+
+class TinyFishTestResponse(BaseModel):
+    ok: bool
+    status: int | None = None
+    sampleTitle: str
+
+
+TINYFISH_SEARCH_URL = "https://api.search.tinyfish.ai"
+TINYFISH_TEST_QUERY = "NSP scholarship portal India"
+
+
+def tinyfish_error_message(status: int) -> str:
+    messages = {
+        400: "TinyFish rejected the search request",
+        401: "TinyFish API key is invalid or missing",
+        402: "TinyFish credits are unavailable",
+        403: "TinyFish denied the search request",
+        429: "TinyFish rate limit exceeded",
+    }
+    if status >= 500:
+        return "TinyFish service is unavailable"
+    return messages.get(status, "TinyFish search request failed")
+
+
 # Add your routes to the router instead of directly to app
 @api_router.get("/")
 async def root():
     return {"message": "Hello World"}
+
+
+@api_router.get("/test-tinyfish", response_model=TinyFishTestResponse)
+async def test_tinyfish() -> TinyFishTestResponse:
+    api_key = os.environ.get("TINYFISH_API_KEY")
+    if not api_key:
+        return TinyFishTestResponse(
+            ok=False,
+            status=None,
+            sampleTitle="TINYFISH_API_KEY is not configured",
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as http_client:
+            response = await http_client.get(
+                TINYFISH_SEARCH_URL,
+                params={"query": TINYFISH_TEST_QUERY},
+                headers={"X-API-Key": api_key},
+            )
+    except (httpx.TimeoutException, httpx.RequestError):
+        return TinyFishTestResponse(
+            ok=False,
+            status=None,
+            sampleTitle="Unable to reach TinyFish",
+        )
+
+    if not response.is_success:
+        return TinyFishTestResponse(
+            ok=False,
+            status=response.status_code,
+            sampleTitle=tinyfish_error_message(response.status_code),
+        )
+
+    try:
+        results = response.json().get("results", [])
+        first_result = results[0]
+        sample = first_result.get("title") or first_result.get("snippet")
+        if not isinstance(sample, str) or not sample.strip():
+            raise ValueError("Missing title and snippet")
+    except (ValueError, TypeError, AttributeError, IndexError):
+        return TinyFishTestResponse(
+            ok=False,
+            status=response.status_code,
+            sampleTitle="TinyFish returned no usable search result",
+        )
+
+    return TinyFishTestResponse(
+        ok=True,
+        status=response.status_code,
+        sampleTitle=sample.strip(),
+    )
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):

@@ -1,0 +1,18 @@
+{
+  "summary": "Backend-only TinyFish verification: 18/18 pytest cases passed; live public route succeeded. One additional live invocation captured JSON because pytest-xdist suppressed the original stdout (two live calls total).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_tinyfish_route.py",
+    "/app/test_reports/pytest/tinyfish_results.xml",
+    "/app/test_reports/pytest/tinyfish_live_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": ["/app/backend/tests/test_tinyfish_route.py", "/app/test_reports/iteration_1.json"],
+  "success_rate": {"backend": "100% (18/18 cases; live repeat also passed)", "frontend": "Not requested; source/environment secret scan passed"},
+  "seed_data_creation": "None; no database writes or mutations to deployed configuration.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Live response: {\"ok\":true,\"status\":200,\"sampleTitle\":\"National Scholarship Portal: NSP\"}. Verified one GET to https://api.search.tinyfish.ai with query=NSP scholarship portal India and X-API-Key; no browser-agent calls. Missing key makes no upstream request. MOCKED only in isolated tests: missing key, timeout/connect error, upstream 400/401/402/403/429/500/302, malformed/empty results. All preserve three-field contract and sanitize errors. Live integration is NOT MOCKED. Backend secret absent from response and scanned frontend .env/src/public/build files. No frontend browser testing requested. Existing FastAPI on_event deprecation warnings are unrelated to this feature. Use -n 0 when live stdout is needed to avoid another call just for output."
+}

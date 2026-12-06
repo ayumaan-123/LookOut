@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="0.697" timestamp="2026-12-06T07:00:30.926979+00:00" hostname="agent-env-ce54a826-d259-4d79-9326-08665af19fd7"><testcase classname="tests.test_tinyfish_route" name="test_live_public_route" time="0.367" /></testsuite></testsuites>
