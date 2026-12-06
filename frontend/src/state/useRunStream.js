@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { initialState, reduce } from './reducer.js';
+import { sanitizeProfileForServer } from '../profile.js';
 
 const KEY = 'lookout.runId';
 
@@ -47,19 +48,17 @@ export function useRunStream() {
       .catch(() => setHealth(null));
   }, []);
 
-  // a live run that fell back to a recording becomes pausable: read its controls
-  const replayingNow = state.runMode && state.runMode.mode !== 'live';
   useEffect(() => {
-    if (!runId || !replayingNow) return;
+    if (!runId) return;
     fetch(`/api/runs/${encodeURIComponent(runId)}/control`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => j?.control && runRef.current === runId && setPlayback(j.control))
       .catch(() => {});
-  }, [runId, replayingNow]);
+  }, [runId]);
 
   useEffect(() => {
     if (!runId) return undefined;
-    const es = new EventSource(`/api/runs/${encodeURIComponent(runId)}/events`);
+    const es = new EventSource(`/api/runs/${encodeURIComponent(runId)}/stream`);
     es.onopen = () => dispatch({ kind: 'local.connection', connection: 'open' });
     es.onmessage = (m) => {
       let evt;
@@ -100,13 +99,14 @@ export function useRunStream() {
     setStartError(null);
     dispatch({ kind: 'local.reset', starting: true });
     try {
-      const { runId: id, control } = await post('/api/runs', { mode, speed, ...(profile && { profile }) });
+      const safeProfile = sanitizeProfileForServer(profile);
+      const { runId: id, control } = await post('/api/runs', { mode, speed, ...(safeProfile && { profile: safeProfile }) });
       store(id);
       setPlayback(control ?? { paused: false, speed });
       setRunId(id);
     } catch (err) {
       dispatch({ kind: 'local.reset' });
-      setStartError(`Could not start the run: ${err.message}. Is the server running (cd server && npm start)?`);
+      setStartError(`Could not start the run: ${err.message}.`);
     }
   }, [playback.speed]);
 

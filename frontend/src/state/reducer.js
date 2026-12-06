@@ -87,7 +87,7 @@ export function describe(evt) {
   const p = evt.payload ?? {};
   switch (evt.kind) {
     case 'run.mode':
-      return p.mode === 'live' ? 'Live run: reading real pages through TinyFish' : `${p.mode === 'mock' ? 'Mock run' : 'Replaying recorded run'}${p.recording ? ` (${p.recording})` : ''}${p.fallbackReason ? `. Fallback: ${p.fallbackReason}` : ''}`;
+      return p.mode === 'live' ? 'Live run: TinyFish Search connectivity checks with recorded listing details' : `${p.mode === 'mock' ? 'Mock run from the recorded scholarship snapshot' : 'Replaying recorded run'}${p.recording ? ` (${p.recording})` : ''}${p.fallbackReason ? `. Fallback: ${p.fallbackReason}` : ''}`;
     case 'run.started': return `Run started (${p.mode ?? '?'}${evt.replay ? ', replay' : ''}) for the ${p.profile?.label ?? 'student'}`;
     case 'agent.spawned': return `${p.name ?? evt.agentId} (${p.role ?? 'agent'}) spawned at Town Hall`;
     case 'agent.walking': return `Walking to ${p.to}: ${p.reason ?? ''}`.trim();
@@ -102,7 +102,7 @@ export function describe(evt) {
     case 'kit.ready': return `Application Kit ready: ${p.title ?? p.id}`;
     case 'kit.building': return `Kit Builder preparing a read-only kit: ${p.title ?? p.opportunityId}${p.derived ? ' (rebuilt from the recording)' : ''}`;
     case 'conflict.check': return `Conflict check, ${p.title}: ${p.result === 'warning' ? 'may not be combinable' : 'no conflict in this plan'}${p.derived ? ' (rebuilt from the recording)' : ''}`;
-    case 'watchtower.checked': return `Checked ${p.schemesTracked ?? '?'} schemes, no date changes`;
+    case 'watchtower.checked': return `Recorded source status for ${p.schemesTracked ?? '?'} items; listing content was not compared`;
     case 'watchtower.change': return `Date changed: ${p.changes?.length ?? 0} schemes`;
     case 'run.assembled': return `Everyone gathered at Town Hall (${p.agents?.length ?? 0} agents)${p.derived ? ' · rebuilt from the recording' : ''}`;
     case 'plan.split': return `Briefing: ${p.assignments?.filter((a) => a.to !== 'townhall').length ?? 0} agents to ${p.sources?.length ?? 0} sources (${p.mode ?? '?'} run)`;
@@ -123,7 +123,7 @@ export function describe(evt) {
   }
 }
 
-export const VERIFY_LABEL = { verified: 'Verified', changed: 'Changed since ranking', unverified: 'Could not verify' };
+export const VERIFY_LABEL = { reachable: 'Source reachable', verified: 'Verified', changed: 'Changed since ranking', unverified: 'Could not verify' };
 
 /** The few payload fields the guided captions need (keeps the log small). */
 function brief(kind, p) {
@@ -135,14 +135,15 @@ function brief(kind, p) {
 }
 
 /** Agents that help but do not visit a source; they are not counted in "sources done". */
-export const HELPERS = new Set(['mayor', 'gatekeeper', 'verifier', 'profiler', 'librarian']);
+export const SOURCE_AGENTS = new Set(['nsp-scout', 'mahadbt-scout', 'foundations-scout', 'opps-scout']);
+export const HELPERS = new Set(['mayor', 'gatekeeper', 'verifier', 'profiler', 'librarian', 'kit-builder', 'conflict-checker', 'watchman']);
 
 const LEVEL = {
   'blocked': 'error', 'agent.error': 'error', 'run.failed': 'error', 'agent.found': 'good', 'plan.ready': 'good', 'run.complete': 'good' };
 
 /** Sources done / total: every agent except the mayor (Town Hall) is a source visit. */
 export function sourceCounts(state) {
-  const ids = state.agentOrder.filter((id) => !HELPERS.has(id));
+  const ids = state.agentOrder.filter((id) => SOURCE_AGENTS.has(id));
   const done = ids.filter((id) => state.agents[id].result).length;
   const failed = ids.filter((id) => state.agents[id].result === 'failed').length;
   return { done, total: ids.length, failed };
@@ -341,7 +342,7 @@ export function reduce(state, evt) {
       if (p.id) s.kitsById = { ...s.kitsById, [p.id]: p };
       // new runs: the Kit Builder at the Application Desk; older recordings: the Mayor at Town Hall
       if (evt.agentId === 'kit-builder') {
-        agentPatch({ status: 'working', target: 'appdesk' });
+        agentPatch({ status: 'done', result: 'done', target: 'appdesk' });
         buildingPatch('appdesk', { status: 'busy' });
       } else {
         agentPatch({ status: 'working' });
@@ -358,13 +359,14 @@ export function reduce(state, evt) {
 
     case 'conflict.check':
       s.conflictChecks = [...s.conflictChecks, p];
-      agentPatch({ status: 'working', target: 'auditor' });
-      buildingPatch('auditor', { status: 'busy' });
+      agentPatch({ status: 'done', result: 'done', target: 'auditor' });
+      buildingPatch('auditor', { status: 'done' });
       break;
 
     case 'watchtower.checked':
     case 'watchtower.change':
       s.watchtower = { ...p, kind: evt.kind };
+      agentPatch({ status: 'done', result: 'done', target: 'watchtower' });
       buildingPatch('watchtower', { status: 'done' });
       break;
 
@@ -377,7 +379,7 @@ export function reduce(state, evt) {
       const agents = {};
       for (const id of s.agentOrder) {
         const a = s.agents[id];
-        const settled = a.result ?? (HELPERS.has(id) && evt.kind === 'run.complete' ? 'done' : a.status === 'working' || a.status === 'walking' ? 'failed' : a.status);
+        const settled = a.result ?? (evt.kind === 'run.complete' && !SOURCE_AGENTS.has(id) ? 'done' : a.status === 'working' || a.status === 'walking' ? 'failed' : a.status);
         agents[id] = { ...a, status: settled, result: a.result ?? (settled === 'done' || settled === 'failed' ? settled : null) };
       }
       s.agents = agents;

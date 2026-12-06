@@ -277,7 +277,8 @@ function TagTracker() {
     // lowest on screen first; a tag that would overlap one already placed moves up
     todo.sort((a, b) => b.y - a.y);
     for (const t of todo) {
-      let y = t.y;
+      t.x = THREE.MathUtils.clamp(t.x, t.w / 2 + 6, size.width - t.w / 2 - 6);
+      let y = THREE.MathUtils.clamp(t.y, 150, size.height - 84);
       let lifts = 0;
       for (let guard = 0; guard < 8; guard++) {
         const hit = placed.find((p) => Math.abs(p.x - t.x) < (p.w + t.w) / 2 && Math.abs(p.y - y) < p.h);
@@ -378,6 +379,7 @@ export function AgentTags({ state, playback, selected, onSelect }) {
           <div
             key={`${state.runId}:${id}`}
             ref={(el) => (el ? tagEls.set(id, el) : tagEls.delete(id))}
+            data-agent-id={id}
             className={`tag tag--${a.status}${compact ? ' tag--compact' : ''}${isSel ? ' tag--selected' : ''}`}
           >
             {a.bubble && a.status !== 'failed' && (

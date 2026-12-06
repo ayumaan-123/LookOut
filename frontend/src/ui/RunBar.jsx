@@ -16,7 +16,7 @@ function useElapsed(state, playback) {
     setMs(state.lastT);
     if (state.status !== 'running' || playback.paused) return undefined;
     // replays stamp recording time, which runs `speed` times faster than the wall clock
-    const rate = state.replay ? playback.speed : 1;
+    const rate = playback.speed;
     const id = setInterval(() => setMs(anchor.current.t + (performance.now() - anchor.current.at) * rate), 250);
     return () => clearInterval(id);
   }, [state.lastT, state.status, state.replay, playback.paused, playback.speed]);
@@ -25,9 +25,9 @@ function useElapsed(state, playback) {
 
 const STATE_LABEL = { idle: 'No run yet', starting: 'Starting…', running: 'Running', complete: 'Run complete', failed: 'Run failed' };
 const MODES = [
-  { id: 'live', label: 'Live', title: 'Real TinyFish Search + Fetch (falls back to the last recording)' },
+  { id: 'live', label: 'Live', title: 'TinyFish Search connectivity checks with recorded listing details as fallback' },
   { id: 'replay', label: 'Replay', title: 'Replay the last real recorded run' },
-  { id: 'mock', label: 'Mock', title: 'Scripted run built from recon data' },
+  { id: 'mock', label: 'Mock', title: 'Deterministic run built from the recorded scholarship snapshot' },
 ];
 
 function fmtStamp(iso) {
@@ -39,8 +39,8 @@ function fmtStamp(iso) {
 /** The honest badge: what the city is showing right now. */
 function ModeBadge({ runMode }) {
   if (!runMode) return null;
-  if (runMode.mode === 'live') return <div className="runbar__mode runbar__mode--live">● LIVE: reading real pages through TinyFish Search and Fetch</div>;
-  const what = runMode.mode === 'mock' ? 'Mock run (scripted from recon data)' : 'Replaying recorded run';
+  if (runMode.mode === 'live') return <div className="runbar__mode runbar__mode--live">● LIVE: TinyFish Search connectivity checks · listing details remain draft evidence</div>;
+  const what = runMode.mode === 'mock' ? 'Mock run (recorded scholarship snapshot)' : 'Replaying recorded run';
   return (
     <div className="runbar__mode">
       <span className="runbar__replay">{what}</span>
@@ -57,7 +57,7 @@ export function RunBar({ state, playback, start, control, startError, health, mo
   const { done, total } = sourceCounts(state);
   const running = state.status === 'running';
   const hasRun = state.status !== 'idle';
-  const canControl = running && state.replay;
+  const canControl = running;
 
   return (
     <div className="runbar">
@@ -102,7 +102,7 @@ export function RunBar({ state, playback, start, control, startError, health, mo
               type="button"
               className="btn"
               disabled={!canControl}
-              title={canControl ? '' : 'Only replays can be paused'}
+              title={canControl ? '' : 'Start a run to use playback controls'}
               onClick={() => control({ paused: !playback.paused })}
             >
               {playback.paused && canControl ? '▶ Play' : '❚❚ Pause'}

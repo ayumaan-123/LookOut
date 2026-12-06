@@ -73,7 +73,7 @@ function fold(line) {
   return out.join('\r\n');
 }
 
-/** Only deadlines read from fetched text (page or search snippet); never "not published" ones. */
+/** Only deadlines read from fetched text (page or search snippet); items with no deadline listed are excluded. */
 export function exportableItems(items) {
   return items.filter((i) => i.deadline && /^\d{4}-\d{2}-\d{2}$/.test(i.deadline) && ['parsed', 'snippet'].includes(i.dateSource ?? 'parsed'));
 }

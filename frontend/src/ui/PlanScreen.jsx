@@ -28,7 +28,7 @@ function host(url) {
 }
 
 function Deadline({ item }) {
-  if (!item.deadline) return <span className="plan__nodate">Deadline not published</span>;
+  if (!item.deadline) return <span className="plan__nodate">No deadline listed</span>;
   const soon = item.daysLeft <= 7;
   return (
     <span className={`plan__date${soon ? ' plan__date--soon' : ''}`}>
@@ -68,10 +68,11 @@ const hhmm = (iso) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 };
 const at = (v) => (hhmm(v.checkedAt) ? ` ${hhmm(v.checkedAt)}` : '');
-const SOURCE_TIP = 'About the data, not about whether you qualify: Lookout re-opened the source page and looked for this scheme name and its deadline.';
+const SOURCE_TIP = 'About source connectivity, not eligibility or deadline accuracy: Lookout reached the source or received a TinyFish Search result. Review listing content on the official portal.';
 export const RULE_TIP = 'About whether you qualify, not about the date: eligibility was read from the scheme name or page keywords, not from an official guideline we checked. Confirm on the official guideline before applying.';
 
 const VERIFY = {
+  reachable: { label: (v) => `✓ Source reachable${at(v)}`, cls: 'verified' },
   verified: { label: (v) => `✓ Source re-checked${at(v)}`, cls: 'verified' },
   changed: { label: (v) => `⚠ Source re-checked${at(v)}: changed`, cls: 'changed' },
   unverified: { label: () => '? Source not re-checked', cls: 'unverified' },
@@ -97,6 +98,7 @@ export function VerifyBadge({ v, withReason = false }) {
 }
 
 const WATCH = {
+  reachable: { label: '🗼 Source reachable', cls: 'verified' },
   changed: { label: '🗼 Changed since last check', cls: 'changed' },
   'no-change': { label: '🗼 No change', cls: 'verified' },
   unchecked: { label: '🗼 Not re-checked', cls: 'unverified' },
@@ -131,7 +133,7 @@ function Row({ item, kit, onKit, verification, watch }) {
           <span className="plan__checked">Last checked {fmtChecked(item.checkedAt)}{v?.checkedAt && v.status !== 'unverified' ? ` · re-checked ${fmtChecked(v.checkedAt)}` : ''}</span>
           {kit && (
             <button type="button" className="btn btn--primary" onClick={() => onKit(kit)}>
-              Application Kit
+              Draft Builder
             </button>
           )}
         </div>
@@ -140,22 +142,39 @@ function Row({ item, kit, onKit, verification, watch }) {
   );
 }
 
-function KitView({ kit, onClose }) {
-  const persona = kit.fields.filter((f) => f.from === 'persona');
-  const yours = kit.fields.filter((f) => f.from !== 'persona');
+function KitView({ kit, onClose, profile }) {
+  const [copyState, setCopyState] = useState('idle');
+  const fields = kit.fields.map((field) => ({ ...field, value: profile?.[field.profileKey] || field.value || 'Not provided' }));
+  const packet = fields.map((field) => `${field.label}: ${field.value}`).join('\n');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(packet);
+      setCopyState('copied');
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = packet;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand?.('copy');
+      area.remove();
+      setCopyState(copied ? 'copied' : 'failed');
+    }
+  };
   return (
-    <div className="kit" role="dialog" aria-label={`Application Kit: ${kit.title}`}>
+    <div className="kit" role="dialog" aria-label={`Draft-only Application Kit: ${kit.title}`}>
       <div className="kit__head">
         <div>
-          <p className="kit__eyebrow">Application Kit (read only)</p>
-          <h3>{kit.title}</h3>
+          <p className="kit__eyebrow">Application Kit · Draft Builder</p>
+          <h3>{kit.portal} Draft Form Packet</h3>
         </div>
         <button type="button" className="card__close" onClick={onClose} aria-label="Close kit">×</button>
       </div>
-      <p className="kit__safety">🔒 {SAFETY}</p>
+      <p className="kit__safety">🔒 Draft only. Lookout prepares fields and checklists but never submits an application. Review everything yourself.</p>
       {kit.needsVerification && <p className="chip chip--verify" title={RULE_TIP}>Rule awaiting review: eligibility was read from the scheme name or page; confirm on the official guideline</p>}
       <div className="kit__deadline">
-        {kit.deadline ? <>Deadline <b>{fmtDate(kit.deadline)}</b> ({daysLeft(kit.daysLeft)})</> : <b>Deadline not published</b>}
+        {kit.deadline ? <>Deadline <b>{fmtDate(kit.deadline)}</b> ({daysLeft(kit.daysLeft)})</> : <b>No deadline listed</b>}
         {' · '}
         <a href={kit.applyUrl} target="_blank" rel="noreferrer noopener">Official portal: {host(kit.applyUrl)}</a>
       </div>
@@ -163,11 +182,11 @@ function KitView({ kit, onClose }) {
       <ul className="kit__docs">
         {kit.documents.map((d) => (
           <li key={d.name}>
-            ☐ {d.name}
+            {profile?.documents?.[d.key] || d.available ? '☑' : '☐'} {d.name}
             {d.from ? (
-              <a href={d.from} target="_blank" rel="noreferrer noopener"> (listed on {host(d.from)})</a>
+              <a href={d.from} target="_blank" rel="noreferrer noopener"> (verified on {host(d.from)})</a>
             ) : (
-              <span className="chip chip--verify">usually needed · not read from the scheme page</span>
+              <span className="chip chip--verify">suggested checklist · confirm on the official portal</span>
             )}
           </li>
         ))}
@@ -176,42 +195,40 @@ function KitView({ kit, onClose }) {
       <ol className="kit__steps">
         {kit.steps.map((s) => <li key={s}>{s}</li>)}
       </ol>
-      <h4>Your details (prefilled from the sample student)</h4>
+      <h4>Draft Form Packet</h4>
       <dl className="kit__fields">
-        {persona.map((f) => (
-          <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>
-        ))}
-        {yours.map((f) => (
-          <div key={f.label}><dt>{f.label}</dt><dd className="kit__self">{f.sensitive ? 'Enter this yourself on the official portal' : 'You fill this on the portal'}</dd></div>
-        ))}
+        {fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd className={field.value === 'Not provided' ? 'kit__self' : ''}>{field.value}</dd></div>)}
       </dl>
-      <p className="kit__source">Read from <a href={kit.sourceUrl} target="_blank" rel="noreferrer noopener">{kit.sourceUrl}</a></p>
+      <div className="kit__actions">
+        <button type="button" className="btn" onClick={copy}>{copyState === 'copied' ? '✓ Draft packet copied' : copyState === 'failed' ? 'Copy unavailable — select fields manually' : 'Copy draft packet'}</button>
+        <a className="btn btn--primary" href={kit.applyUrl} target="_blank" rel="noopener noreferrer">Review &amp; Submit Manually on Official Portal</a>
+      </div>
+      <p className="kit__source">Source: <a href={kit.sourceUrl} target="_blank" rel="noopener noreferrer">{kit.sourceUrl}</a> · last verified {fmtChecked(kit.lastVerified)}</p>
+      <p className="sys__muted">Your full name is merged from this device only and is not included in server run history.</p>
     </div>
   );
 }
 
-const TRI = [['', 'unknown, needs your input'], ['yes', 'yes'], ['no', 'no']];
-const triValue = (v) => (v === true ? 'yes' : v === false ? 'no' : '');
-const fromTri = (v) => (v === 'yes' ? true : v === 'no' ? false : null);
-
 /**
- * The Profiler's view of the student: what we know (sample student) and what we do not.
+ * The Profiler's view of the saved scholarship profile: known and missing eligibility facts.
  * Editing fields and pressing Re-run re-applies the Judge and the Ranker to the same
  * fetched data (POST /api/rejudge); nothing is re-fetched or guessed.
  */
-function ProfileBox({ profile, onRerun, rerunState }) {
-  const [edit, setEdit] = useState({ gender: 'male', category: 'OBC', familyIncome: '', capAdmission: '', domicileProof: '' });
+function ProfileBox({ profile, studentProfile, onRerun, rerunState }) {
+  const [edit, setEdit] = useState({
+    state: studentProfile?.state || 'Maharashtra',
+    domicileStatus: studentProfile?.domicileStatus || '',
+    category: studentProfile?.category || 'General',
+    incomeBand: studentProfile?.incomeBand || '',
+    academicScore: studentProfile?.academicScore || '',
+    disability: Boolean(studentProfile?.disability),
+    firstGen: Boolean(studentProfile?.firstGen),
+  });
   if (!profile) return null;
   const set = (k) => (e) => setEdit((x) => ({ ...x, [k]: e.target.value }));
   const submit = (e) => {
     e.preventDefault();
-    onRerun?.({
-      gender: edit.gender,
-      category: edit.category,
-      familyIncome: edit.familyIncome === '' ? null : Number(edit.familyIncome),
-      capAdmission: fromTri(edit.capAdmission),
-      domicileProof: fromTri(edit.domicileProof),
-    });
+    onRerun?.(edit);
   };
   return (
     <section className="plan__profile" aria-label="Your details">
@@ -231,11 +248,13 @@ function ProfileBox({ profile, onRerun, rerunState }) {
       </details>
       {onRerun && (
         <form className="plan__edit" onSubmit={submit} aria-label="Edit the profile and re-run the Judge and Ranker">
-          <label>Gender <select value={edit.gender} onChange={set('gender')}><option value="male">male</option><option value="female">female</option></select></label>
-          <label>Category <select value={edit.category} onChange={set('category')}>{['OBC', 'SC', 'ST', 'EWS', 'General'].map((c) => <option key={c}>{c}</option>)}</select></label>
-          <label>Annual family income (₹) <input type="number" min="0" step="10000" inputMode="numeric" placeholder="unknown, needs your input" value={edit.familyIncome} onChange={set('familyIncome')} /></label>
-          <label>CAP admission <select value={edit.capAdmission} onChange={set('capAdmission')}>{TRI.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          <label>Domicile proof <select value={edit.domicileProof} onChange={set('domicileProof')}>{TRI.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label>State <input value={edit.state} onChange={set('state')} maxLength={60} /></label>
+          <label>Domicile Status <input value={edit.domicileStatus} onChange={set('domicileStatus')} maxLength={80} /></label>
+          <label>Category <select value={edit.category} onChange={set('category')}>{['General', 'OBC', 'SC', 'ST', 'EWS', 'Minority'].map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label>Annual Family Income Bracket <select value={edit.incomeBand} onChange={set('incomeBand')}><option value="">Not provided</option><option>Below ₹1 lakh</option><option>₹1–2.5 lakh</option><option>₹2.5–5 lakh</option><option>₹5–8 lakh</option><option>Above ₹8 lakh</option></select></label>
+          <label>Academic Percentage / CGPA <input value={edit.academicScore} onChange={set('academicScore')} maxLength={32} /></label>
+          <label className="plan__check"><input type="checkbox" checked={edit.disability} onChange={(event) => setEdit((value) => ({ ...value, disability: event.target.checked }))} /> Person with disability</label>
+          <label className="plan__check"><input type="checkbox" checked={edit.firstGen} onChange={(event) => setEdit((value) => ({ ...value, firstGen: event.target.checked }))} /> First-generation learner</label>
           <button type="submit" className="btn btn--primary" disabled={rerunState === 'busy'}>{rerunState === 'busy' ? 'Re-running…' : '↻ Re-run Judge and Ranker'}</button>
           {rerunState?.startsWith?.('error') && <span className="plan__watchmsg plan__watchmsg--err" role="alert">{rerunState}</span>}
           <span className="plan__muted">Uses the same fetched data; nothing is re-fetched. Values stay on this screen only.</span>
@@ -268,7 +287,7 @@ function Timeline({ items, today }) {
       </div>
       {t.undated.length > 0 && (
         <div className="tl__lane">
-          <b>No deadline published ({t.undated.length}):</b> {t.undated.map((i) => i.title).join(' · ')}
+          <b>No deadline listed ({t.undated.length}):</b> {t.undated.map((i) => i.title).join(' · ')}
         </div>
       )}
     </section>
@@ -317,10 +336,10 @@ function Watchtower({ state, plan, result, setResult }) {
       {result?.error && <span className="plan__watchmsg plan__watchmsg--err">{result.error}</span>}
       {sum && (
         <span className={`plan__watchmsg${sum.changed ? ' plan__watchmsg--err' : ''}`}>
-          Watchtower, {fmtChecked(sum.checkedAt)}: {sum.changed ? `${sum.changed} changed since the last check` : 'no changes found'} ({sum.noChange} unchanged, {sum.unchecked} could not be re-checked, {sum.sources} sources fetched)
+          Watchtower, {fmtChecked(sum.checkedAt)}: {sum.reachable} source{sum.reachable === 1 ? '' : 's'} reachable, {sum.unchecked} unavailable. Listing and deadline content was not compared.
         </span>
       )}
-      {!sum && !result?.error && <span className="plan__watchmsg">Re-fetches these sources now and flags only a real date or listing change.</span>}
+      {!sum && !result?.error && <span className="plan__watchmsg">Checks whether allowlisted official sources are reachable. It does not claim listing or deadline changes.</span>}
     </section>
   );
 }
@@ -329,7 +348,7 @@ function Watchtower({ state, plan, result, setResult }) {
  * Full-screen plan over the city. `plan`, `kitsById` and `verification` default to the
  * live run's state; the History drawer and Re-run pass their own (with a `label`).
  */
-const nice = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'not published');
+const nice = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'No deadline listed');
 
 /** Deletes this run's saved rows (profile included) and its history entry. */
 function DeleteRun({ runId }) {
@@ -345,7 +364,7 @@ function DeleteRun({ runId }) {
   };
   return (
     <p className="sys__muted">
-      This run and its profile are saved on the server.{' '}
+      This run and its non-name eligibility profile are saved on the server.{' '}
       {st === 'deleted' ? <b>Deleted.</b> : <button type="button" className="btn" disabled={st === 'busy'} onClick={del}>🗑 Delete this run</button>}
       {st && st !== 'deleted' && st !== 'busy' && ` (${st})`}
     </p>
@@ -370,7 +389,7 @@ function SinceLastRun({ diff }) {
   );
 }
 
-export function PlanScreen({ state, onClose, recheck, setRecheck, view = null, onRerun, rerunState }) {
+export function PlanScreen({ state, onClose, recheck, setRecheck, view = null, onRerun, rerunState, studentProfile }) {
   const [kit, setKit] = useState(null);
   const [tab, setTab] = useState('scholarship');
   const [f, setF] = useState({ fits: [], types: [], verifiedOnly: false, q: '' });
@@ -422,13 +441,13 @@ export function PlanScreen({ state, onClose, recheck, setRecheck, view = null, o
         <header className="plan__header">
           <div>
             <h2>Your plan</h2>
-            <p>Sample student: B.Tech Computer Engineering, 2nd year, OBC, Maharashtra · ranked by deadline, then fit</p>
+            <p>Reusable student profile · ranked by verified deadline availability, then deterministic fit</p>
             {view?.label && <p className="plan__viewlabel">{view.label}</p>}
             {plan.rejudged && <p className="plan__viewlabel">Re-judged {fmtChecked(plan.rejudged.at)} with your edits ({plan.rejudged.moved.length} items moved); {plan.rejudged.from}.</p>}
           </div>
           <div className="plan__actions">
             <button type="button" className="btn" onClick={() => window.print()}>⎙ Download plan (print / PDF)</button>
-            <button type="button" className="btn" disabled={!icsCount} onClick={() => download('lookout-deadlines.ics', buildIcs(plan.items), 'text/calendar')} title="Only deadlines read from fetched pages; none for 'not published'">📅 .ics ({icsCount} deadlines)</button>
+            <button type="button" className="btn" disabled={!icsCount} onClick={() => download('lookout-deadlines.ics', buildIcs(plan.items), 'text/calendar')} title="Only deadlines read from fetched pages; items with no deadline listed are excluded">📅 .ics ({icsCount} deadlines)</button>
             <button type="button" className="btn" onClick={onClose}>Back to the city</button>
           </div>
         </header>
@@ -439,7 +458,7 @@ export function PlanScreen({ state, onClose, recheck, setRecheck, view = null, o
           </div>
         )}
         <p className="plan__safety">🔒 {SAFETY}</p>
-        <ProfileBox profile={plan.profile ?? state.profile} onRerun={onRerun} rerunState={rerunState} />
+        <ProfileBox profile={plan.profile ?? state.profile} studentProfile={studentProfile} onRerun={onRerun} rerunState={rerunState} />
         {!view?.historical && <Watchtower state={state} plan={plan} result={recheck} setResult={setRecheck} />}
         <Timeline items={plan.items} today={plan.today} />
         {plan.profile?.support && !plan.profile.support.supported && (
@@ -504,18 +523,18 @@ export function PlanScreen({ state, onClose, recheck, setRecheck, view = null, o
           {view?.mode ? view.mode !== 'live' && <span className="runbar__replay">{view.mode === 'mock' ? 'mock data' : 'replayed recording'}</span> : state.runMode && state.runMode.mode !== 'live' && <span className="runbar__replay">{state.runMode.mode === 'mock' ? 'mock data' : 'replayed recording'}</span>}
         </footer>
       </div>
-      {kit && <KitView kit={kit} onClose={() => setKit(null)} />}
-      <PrintPlan plan={plan} label={view?.label} />
+      {kit && <KitView kit={kit} profile={studentProfile} onClose={() => setKit(null)} />}
+      <PrintPlan plan={plan} label={view?.label} studentProfile={studentProfile} />
     </div>
   );
 }
 
 /** What "Download plan" prints: a clean page (print to PDF) with every item, its source and date. */
-function PrintPlan({ plan, label }) {
+function PrintPlan({ plan, label, studentProfile }) {
   return (
     <section className="print-plan" aria-hidden>
-      <h1>Lookout plan · sample student</h1>
-      <p>B.Tech Computer Engineering, 2nd year, OBC, Maharashtra · generated {fmtChecked(plan.generatedAt)}{label ? ` · ${label}` : ''}</p>
+      <h1>Lookout scholarship plan</h1>
+      <p>{[studentProfile?.course, studentProfile?.branch, studentProfile?.year ? `Year ${studentProfile.year}` : null, studentProfile?.category, studentProfile?.state].filter(Boolean).join(' · ') || 'Student scholarship profile'} · generated {fmtChecked(plan.generatedAt)}{label ? ` · ${label}` : ''}</p>
       <p>{SAFETY}</p>
       {plan.conflicts?.length > 0 && <p><b>Check before applying:</b> {plan.conflicts.map((c) => `${c.title}: ${c.text}`).join(' ')}</p>}
       <table>
@@ -525,7 +544,7 @@ function PrintPlan({ plan, label }) {
             <tr key={i.opportunityId}>
               <td>{i.rank}</td>
               <td>{i.title}<br /><small>{i.why}</small></td>
-              <td>{i.deadline ? `${fmtDate(i.deadline)} (${i.deadlineLabel})` : 'Deadline not published'}</td>
+              <td>{i.deadline ? `${fmtDate(i.deadline)} (${i.deadlineLabel})` : 'No deadline listed'}</td>
               <td>{i.fit}</td>
               <td>{i.verification?.status ?? 'not re-checked'}</td>
               <td>{i.sourceUrl}</td>

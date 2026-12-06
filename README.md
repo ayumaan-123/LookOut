@@ -1,40 +1,40 @@
 # Lookout
 
-The current frontend is the exact visual baseline from [`samrat7207/Lookout`](https://github.com/samrat7207/Lookout), commit `81b648d`, adapted only for this environment and responsive mobile use.
+Lookout is a privacy-first scholarship and opportunity discovery platform presented as an interactive low-poly city. Each district represents a source, review stage, or student workflow. Moving office-person agents and a timestamped event stream make every discovery run understandable and auditable.
 
-## Current UI
+## Product principles
 
-- Full procedural isometric low-poly city from the reference repository.
-- Twelve labeled districts and buildings, orthographic orbit controls, compass, and city detail panels.
+- **Read-only discovery:** Lookout never logs into portals or submits applications.
+- **Draft-only assistance:** Application Kits prepare structured fields and document checklists for student review.
+- **Human submission:** Students review their draft and submit manually on the official portal.
+- **No sensitive credentials:** Lookout never asks for or stores passwords, OTPs, or Aadhaar numbers.
+- **Honest data:** Every item includes a source URL, a verification timestamp, and either a verified deadline or “No deadline listed.”
+- **Graceful fallback:** Recorded runs keep the experience usable when live search or network access is unavailable.
+
+## Experience
+
+- Procedural 3D city with scholarship districts and workflow buildings.
 - Day, Dusk, and Cycle themes.
-- Original Lookout brand card, RunBar, Event Log, System view, Profile form, History drawer, plan UI, and safety notice.
-- Original offline-shell production build.
-- Mobile-only containment and collision handling so all landmark labels remain visible and tappable without changing the desktop composition.
+- Building detail cards, System view, Profile, History, View plan, and Event log.
+- Responsive landmark placement for desktop and mobile.
+- Offline application shell for the built frontend.
 
-## Backend status
+## Current backend routes
 
-Available now:
+- `GET /api/health`
+- `GET /api/test-tinyfish`
 
-- `GET /api/health` — safe compatibility response used by the reference UI.
-- `GET /api/test-tinyfish` — secure backend-only TinyFish Search check.
-
-Deferred to the next phase:
-
-- Run creation and SSE events (`/api/runs`, `/api/runs/:id/events`).
-- Run controls, history, re-judge, and re-check APIs.
-- The reference repository's complete event-driven data pipeline.
-
-The deferred endpoints are not mocked. The unchanged reference UI reports their absence with its native error messages and does not crash.
+Stage 2 expands this foundation with run creation, SSE events, history, re-judging, source re-checks, reusable student profiles, and draft-only Application Kits.
 
 ## Structure
 
-- `frontend/src/city` — exact reference city, landmarks, agents, paths, signs, and batching.
-- `frontend/src/ui` — exact reference HUD, plan, profile, system, history, and guide components.
-- `frontend/src/state` — exact reference event reducer and stream client.
-- `frontend/src/offline` — reference offline-shell registration and service worker template.
-- `backend/server.py` — FastAPI compatibility health route and secure TinyFish test route.
+- `frontend/src/city` — city geometry, landmarks, agents, routes, and signs.
+- `frontend/src/ui` — HUD, plan, profile, system, history, and guidance interfaces.
+- `frontend/src/state` — run state and stream handling.
+- `frontend/src/offline` — offline-shell registration and service-worker template.
+- `backend` — server APIs, persistence, security middleware, and tests.
 
-## Setup
+## Local setup
 
 ```bash
 cd frontend
@@ -49,4 +49,4 @@ cd frontend
 yarn build
 ```
 
-Secrets stay in the backend environment. Never commit `.env` files or place API keys in frontend code.
+Copy variable names from `.env.example` into your secure environment. Never commit `.env` files, credentials, or student data.

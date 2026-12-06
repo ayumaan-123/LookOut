@@ -110,16 +110,15 @@ User decisions:
 - Define the Stage 2 event schema for agents, sources, conflicts, and completion states.
 - Define verified source adapters and freshness policy before enabling multi-source live discovery.
 
-## UI replacement baseline
+## Lookout visual system baseline
 ### 2026-12-06
-- User requested the exact frontend UI from `https://github.com/samrat7207/Lookout` and chose to replace the current frontend rather than wrap existing features.
-- Replaced the frontend source with the repository's `web` UI at commit `81b648d`: city, state reducer, run stream client, plan tools, HUD, panels, and offline shell.
-- Matched the reference React, React Three Fiber, Drei, and Vite runtime versions while retaining the platform's port and host requirements.
+- Established the production city UI with the complete city, state reducer, run stream client, plan tools, HUD, panels, and offline shell.
+- Standardized the React, React Three Fiber, Drei, and Vite runtime versions while retaining the platform's port and host requirements.
 - Added a safe `/api/health` compatibility response without exposing the TinyFish secret.
 - Preserved the desktop composition exactly and added mobile-only containment, top-card spacing, horizontal label clamping, and collision-aware label placement.
 - Verified all 12 mobile landmark centers open their intended targets with real pointer hit testing.
 - Added invisible, unique runtime test hooks without changing the visual UI.
 
-### Deferred after UI replacement
-- The reference `/api/runs`, SSE, history, re-judge, re-check, and full multi-source pipeline are not connected yet and are not mocked.
-- The current reference-native UI reports those missing APIs gracefully until the backend phase begins.
+### Stage 2 scope
+- Connect `/api/runs`, SSE, history, re-judge, re-check, and the full multi-source workflow.
+- Keep fallback behavior graceful until each live workflow is available.

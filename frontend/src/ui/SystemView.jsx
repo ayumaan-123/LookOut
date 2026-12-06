@@ -26,7 +26,7 @@ function roster(state, recheck) {
   return [
     { n: 1, role: 'Orchestrator (Mayor)', who: ['mayor'], kind: 'code', what: `${ec['plan.updated'] ?? 0} plan updates, ${ec['plan.ready'] ?? 0} final plan` },
     { n: 2, role: 'Source Scouts', who: SCOUTS, kind: 'TinyFish Search + Fetch', what: `${SCOUTS.filter((id) => state.agents[id]).length} scouts, ${found} findings, ${ec['agent.error'] ?? 0} errors` },
-    { n: 3, role: 'Deadline Reader', who: [], kind: 'code (parsers)', status: done(found > 0), what: plan ? `${plan.items.filter((i) => i.deadline).length} dated, ${plan.items.filter((i) => !i.deadline).length} "not published"` : 'inside each scout' },
+    { n: 3, role: 'Deadline Reader', who: [], kind: 'code (parsers)', status: done(found > 0), what: plan ? `${plan.items.filter((i) => i.deadline).length} dated, ${plan.items.filter((i) => !i.deadline).length} with no deadline listed` : 'inside each scout' },
     { n: 4, role: 'Eligibility Judge', who: ['profiler'], kind: 'code (rules)', what: plan ? `match ${fits.match ?? 0}, conditional ${fits.conditional ?? 0}, unclear ${fits.unclear ?? 0}, not applicable ${plan.notApplicable?.length ?? 0}` : (state.profile ? `${state.profile.unknown.length} unknowns from the Profiler` : '') },
     { n: 5, role: 'Ranker', who: [], kind: 'code', status: done(!!plan), what: plan ? `${plan.items.length} items: deadline, then fit` : '' },
     { n: 6, role: "Conflict Checker (Auditor's Office)", who: state.agents['conflict-checker'] ? ['conflict-checker'] : [], kind: 'code', status: state.agents['conflict-checker'] ? undefined : done(!!plan), what: state.conflictChecks.length ? `${state.conflictChecks.length} rules checked, ${state.conflictChecks.filter((c) => c.result === 'warning').length} may not be combinable, ${state.conflictChecks.filter((c) => c.officialRule).length} quoting a fetched rule${state.conflictChecks.some((c) => c.derived) ? ' (rebuilt from the recording)' : ''}` : plan ? `${plan.conflicts?.length ?? 0} conflicts` : '' },
@@ -153,13 +153,13 @@ function ServerStatus() {
       <h3>Server</h3>
       <ul className="sys__list">
         <li>Database in use: <b>{dbText}</b>{db.fallbackReason ? <span className="sys__muted"> · {db.fallbackReason}</span> : null}</li>
-        <li>Default mode: <b>{h.mode}</b> · TinyFish key present: <b>{h.keyPresent}</b></li>
-        {l && <li>Rate limits per IP: runs {l.runPerMinute}/min, re-checks {l.recheckPerMinute}/min, reads {l.readPerMinute}/min, open event streams {l.sseConnectionsPerIp}</li>}
+        <li>Default mode: <b>{h.mode}</b> · TinyFish key present: <b>{h.keyPresent ? 'Yes' : 'No'}</b></li>
+        {l && <li>Rate limit per IP: <b>{l.apiPerMinute ?? l.runPerMinute}/min</b> shared across API requests</li>}
         <li>Page cache: {h.cache.entries} entries ({Math.round(h.cache.bytes / 1024)} KB)</li>
         {h.retention && (
           <li>
-            Retention: saved runs, plan items and profile snapshots are deleted after <b>{h.retention.days} days</b> (at start and daily) · last purge:{' '}
-            {h.retention.lastPurgeAt ? `${new Date(h.retention.lastPurgeAt).toLocaleString('en-IN')} (${h.retention.lastRemoved?.runs ?? 0} runs removed)` : h.retention.lastError ? `failed (${h.retention.lastError})` : 'not yet'}
+            Retention: saved runs, plan items, non-name profile snapshots and event files are deleted after <b>{h.retention.days} days</b> at startup · last purge:{' '}
+            {h.retention.lastPurgeAt ? `${new Date(h.retention.lastPurgeAt).toLocaleString('en-IN')} (${h.retention.lastRemoved?.runs ?? 0} runs and ${h.retention.lastRemoved?.eventFiles ?? 0} event files removed)` : h.retention.lastError ? `failed (${h.retention.lastError})` : 'not yet'}
           </li>
         )}
         <li>Last run: {h.lastRunAt ? new Date(h.lastRunAt).toLocaleString('en-IN') : 'none since the server started'}</li>

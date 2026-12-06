@@ -68,7 +68,7 @@ function SavedRuns() {
                             <td>{i.rank ?? '–'}</td>
                             <td>{i.name}</td>
                             <td>{STATUS_TEXT[i.status]}</td>
-                            <td>{i.deadline ?? i.deadlineNote ?? 'not published'}</td>
+                            <td>{i.deadline ?? i.deadlineNote ?? 'No deadline listed'}</td>
                             <td><a href={i.sourceUrl} target="_blank" rel="noreferrer">source</a> · checked {fmt(i.lastChecked)}</td>
                           </tr>
                         ))}
@@ -173,7 +173,7 @@ export function HistoryDrawer({ onClose, onOpen }) {
           <DiffList title="Added" tone="good" rows={cmp.diff.added} render={(r) => <>{r.title}{r.deadline ? ` · ${r.deadline}` : ''}</>} />
           <DiffList title="Removed" tone="bad" rows={cmp.diff.removed} render={(r) => r.title} />
           <DiffList title="Newly closed" tone="bad" rows={cmp.diff.newlyClosed} render={(r) => <>{r.title} · closed {r.closedOn}</>} />
-          <DiffList title="Deadline moved" tone="warn" rows={cmp.diff.deadlineMoved} render={(r) => <>{r.title}: {r.from ?? 'not published'} → {r.to ?? 'not published'}</>} />
+          <DiffList title="Deadline moved" tone="warn" rows={cmp.diff.deadlineMoved} render={(r) => <>{r.title}: {r.from ?? 'No deadline listed'} → {r.to ?? 'No deadline listed'}</>} />
           <DiffList title="Fit changed" tone="warn" rows={cmp.diff.fitChanged} render={(r) => <>{r.title}: {r.from} → {r.to}</>} />
           <DiffList title="Verifier result changed" tone="warn" rows={cmp.diff.verificationChanged} render={(r) => <>{r.title}: {r.from ?? 'none'} → {r.to ?? 'none'}</>} />
           {!['added', 'removed', 'newlyClosed', 'deadlineMoved', 'fitChanged', 'verificationChanged'].some((k) => cmp.diff[k].length) && <p className="plan__empty">No differences between these two runs.</p>}

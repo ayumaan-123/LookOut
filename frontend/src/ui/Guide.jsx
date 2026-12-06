@@ -16,7 +16,7 @@ export function captionFor(evt, agents) {
     case 'run.mode':
       return p.mode === 'live' ? 'Live run: Lookout reads real pages right now through TinyFish.' : p.mode === 'mock' ? 'Mock run: scripted from research data, no network.' : `Replaying a real recorded run${p.fallbackReason ? ` (fallback: ${p.fallbackReason})` : ''}.`;
     case 'profile.ready':
-      return `The Profiler reads the sample student: ${p.unknownCount ?? p.unknown?.length ?? 0} facts unknown, so nothing is guessed.`;
+      return `The Profiler reads the saved scholarship profile: ${p.unknownCount ?? p.unknown?.length ?? 0} facts unknown, so nothing is guessed.`;
     case 'agent.walking':
       return p.to && p.to !== 'townhall' ? `${who} heads to ${PLACE[p.to] ?? p.to}.` : null;
     case 'agent.working':
