@@ -1,47 +1,52 @@
 # Lookout
 
-Lookout is a scholarship and opportunity discovery experience presented as a live, inspectable futuristic city. Every building represents a source or workflow stage; office-person agents and the event log show a read-only audit trail.
+The current frontend is the exact visual baseline from [`samrat7207/Lookout`](https://github.com/samrat7207/Lookout), commit `81b648d`, adapted only for this environment and responsive mobile use.
 
-## What is live, replayed, and planned
+## Current UI
 
-- **Live:** selecting Live mode calls the backend-only `/api/test-tinyfish` route once to verify the TinyFish NSP search connector. The API key remains server-side.
-- **Replay:** the complete four-source city workflow, opportunity rankings, event log, and Application Kits use a clearly labeled local replay snapshot.
-- **Mock:** the same workflow runs without any external request and is safe when no API key is configured.
-- **Planned:** multi-source backend orchestration and server-sent live run events can plug into the existing frontend state boundaries later.
+- Full procedural isometric low-poly city from the reference repository.
+- Twelve labeled districts and buildings, orthographic orbit controls, compass, and city detail panels.
+- Day, Dusk, and Cycle themes.
+- Original Lookout brand card, RunBar, Event Log, System view, Profile form, History drawer, plan UI, and safety notice.
+- Original offline-shell production build.
+- Mobile-only containment and collision handling so all landmark labels remain visible and tappable without changing the desktop composition.
 
-If WebGL is unavailable, Lookout skips 3D initialization and automatically opens the complete Lite 2D city while preserving the HUD, building access, plans, and safety controls.
+## Backend status
 
-No opportunity deadline is inferred. When the replay snapshot has no verified deadline, the interface says **No deadline listed**. Local fit scores are calculated only from the active browser profile and are explicitly marked as not source-provided.
+Available now:
 
-## Privacy and safety
+- `GET /api/health` — safe compatibility response used by the reference UI.
+- `GET /api/test-tinyfish` — secure backend-only TinyFish Search check.
 
-- Application Kits are read-only and never submit forms.
-- Lookout never asks for, enters, or stores passwords, OTPs, or Aadhaar numbers.
-- The student profile contains only course, year, state, category, income bracket, and interests; it is stored in the current browser only.
-- Secrets are read only from server environment variables and are never logged or included in frontend code.
+Deferred to the next phase:
 
-## Architecture
+- Run creation and SSE events (`/api/runs`, `/api/runs/:id/events`).
+- Run controls, history, re-judge, and re-check APIs.
+- The reference repository's complete event-driven data pipeline.
 
-- `frontend/src/components/city` — procedural low-poly Three.js city, transit, agents, and Lite 2D map.
-- `frontend/src/components/hud` — theme, run, system, history, and safety overlays.
-- `frontend/src/components/plan` — ranked source cards, read-only Application Kits, and local profile editor.
-- `frontend/src/data/mockRun.ts` — labeled replay data with source URLs and verification timestamps.
-- `backend/server.py` — FastAPI backend and secure TinyFish test route.
+The deferred endpoints are not mocked. The unchanged reference UI reports their absence with its native error messages and does not crash.
 
-The 3D scene uses only procedural primitives from Three.js through React Three Fiber and Drei. It has no GLTF models, textures, or external scene files.
+## Structure
+
+- `frontend/src/city` — exact reference city, landmarks, agents, paths, signs, and batching.
+- `frontend/src/ui` — exact reference HUD, plan, profile, system, history, and guide components.
+- `frontend/src/state` — exact reference event reducer and stream client.
+- `frontend/src/offline` — reference offline-shell registration and service worker template.
+- `backend/server.py` — FastAPI compatibility health route and secure TinyFish test route.
 
 ## Setup
 
-1. Install frontend packages with `cd frontend && yarn`.
-2. Install backend packages with `cd backend && pip install -r requirements.txt`.
-3. Configure the variables listed in `.env.example` through your environment or secret manager. Do not commit `.env` files.
-4. Run the frontend with `yarn start`; the configured process manager runs the backend on port `8001`.
+```bash
+cd frontend
+yarn
+yarn start
+```
 
-## Build
+Production build:
 
 ```bash
 cd frontend
 yarn build
 ```
 
-The production build must also work without `TINYFISH_API_KEY`; Replay and Mock modes remain fully functional and Live mode shows a sanitized fallback.
+Secrets stay in the backend environment. Never commit `.env` files or place API keys in frontend code.

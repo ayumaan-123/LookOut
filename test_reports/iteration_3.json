@@ -1,0 +1,36 @@
+{
+  "summary": "UI-only reference replacement reviewed against commit 81b648d. Warning-free production build; 6 pytest checks passed, 1 secret-value scan skipped. Desktop composition and themes pass. Mobile overflow/top spacing/clamping pass, but State Scholarships overlaps Inspection Office and its center tap opens the wrong panel.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [{
+      "component": "Mobile landmark labels",
+      "issue": "At initial 390x844 view, State Scholarships pill occupies x254-377/y393-407 and Inspection Office occupies x273-386/y396-410. Inspection Office intercepts the State label center; actual mouse tap opens Inspection Office instead. 11/12 initial label centers hit their intended button.",
+      "selector": "[data-testid='button-state-scholarships-1'], [data-testid='button-inspection-office-1']",
+      "priority": "HIGH"
+    }],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Mobile city", "issues": ["Clamped edge labels overlap rather than resolving collisions; State Scholarships text is mostly covered by Inspection Office."]}]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_repo_ui_compatibility.py",
+    "/app/test_reports/pytest/repo_ui_results.xml",
+    "/app/tests/lookout_repo_mobile.py",
+    "/app/tests/lookout_repo_desktop.py"
+  ],
+  "action_items": ["Resolve mobile label collisions with vertical separation or collision-aware positioning while preserving desktop reference composition; retest real pointer hit targets, not force clicks."],
+  "critical_code_review_comments": [
+    "Reference src modules are byte-identical except main.jsx (test hooks), styles.css (mobile-only additions), and city/Landmarks.jsx (horizontal clamp and accessible labels); testIds.js is added. Reference checkout is 81b648d.",
+    "Landmarks LabelTracker clamps x only, independently for each label. It cannot prevent overlapping projected labels; this directly explains the mobile wrong-panel tap.",
+    "The runtime-generated IDs are unique with zero missing interactive hooks in inspected states, but suffix counters change when panels remount. Prefer semantic stable IDs for long-lived regression selectors.",
+    "Start POST /api/runs and GET /api/history, /api/runs intentionally return 404 in this scope. UI displays the unchanged repository-native errors without crashing. SSE/rejudge/recheck and actual run processing remain deferred, not working features and not MOCKED.",
+    "Production sw.js is generated with resolved version and shell asset placeholders. Build has no warnings. No /api/health 404 or normal-flow pageerrors observed. Old webpack errors in supervisor logs predate the current successful Vite build."
+  ],
+  "updated_files": ["/app/backend/tests/test_repo_ui_compatibility.py", "/app/tests/lookout_repo_mobile.py", "/app/tests/lookout_repo_desktop.py", "/app/test_reports/pytest/repo_ui_results.xml", "/app/test_reports/iteration_3.json"],
+  "success_rate": {"backend": "100% executed (6 passed; 1 skipped)", "frontend": "91% (10/11 grouped checks; mobile label pointer check failed)"},
+  "test_credentials": "No auth required or tested. Exact configured-secret scan skipped because backend/.env had no nonempty TINYFISH_API_KEY; identifier absence in public health response verified. No key values printed.",
+  "seed_data_creation": "None; no database or user records changed. Browser-only panels and theme state used.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use only public URL from frontend/.env. Desktop 1920x800 and mobile 390x844 tested. SideCard, System/Profile open-close, 12 labels, accessible Town Hall, Day/Dusk/Cycle (dusk 1.000/day 0.000/cycle 0.284 to 0.497), unique IDs, no horizontal overflow and no brand/RunBar overlap pass. Native Start/History 404 errors are expected for this UI-only phase. One exact-name assertion initially failed due to emoji selector mismatch, and a non-forced click timed out waiting for scheduled navigation despite successfully opening SideCard; later force/no_wait_after runs passed. Mobile bug was independently confirmed by actual mouse coordinates without force. Saved scripts expose run_checks(page) for a runner; corresponding flows were executed through browser automation. No production source modified.",
+  "rca of the issue": "At 390px, independent horizontal clamping pushes Inspection Office over State Scholarships. Inspection Office appears later in the DOM and wins pointer hit testing. Open fresh page at 390x844, wait for labels, tap center of State Scholarships: Details heading becomes Inspection Office. Add mobile-only label collision resolution and verify all 12 intended hit targets."
+}

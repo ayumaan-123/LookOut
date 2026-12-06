@@ -88,6 +88,33 @@ async def root():
     return {"message": "Hello World"}
 
 
+@api_router.get("/health")
+async def lookout_health():
+    key_present = bool(os.environ.get("TINYFISH_API_KEY"))
+    return {
+        "mode": "replay",
+        "defaultMode": "replay",
+        "tinyfishKeyPresent": key_present,
+        "keyPresent": key_present,
+        "lastRecording": None,
+        "database": {"kind": "none", "engine": None},
+        "limits": {
+            "runPerMinute": 0,
+            "recheckPerMinute": 0,
+            "readPerMinute": 0,
+            "sseConnectionsPerIp": 0,
+        },
+        "cache": {"entries": 0, "bytes": 0},
+        "retention": {
+            "days": 30,
+            "lastPurgeAt": None,
+            "lastRemoved": {"runs": 0},
+            "lastError": None,
+        },
+        "lastRunAt": None,
+    }
+
+
 @api_router.get("/test-tinyfish", response_model=TinyFishTestResponse)
 async def test_tinyfish() -> TinyFishTestResponse:
     api_key = os.environ.get("TINYFISH_API_KEY")

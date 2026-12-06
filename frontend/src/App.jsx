@@ -1,159 +1,176 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import "@/App.css";
-import { CityErrorBoundary } from "@/components/city/CityErrorBoundary";
-import { LiteCityMap } from "@/components/city/LiteCityMap";
-import { ControlBar } from "@/components/hud/ControlBar";
-import { EventLog } from "@/components/hud/EventLog";
-import { LiteToggle } from "@/components/hud/LiteToggle";
-import { SafetyNotice } from "@/components/hud/SafetyNotice";
-import { SystemPanel } from "@/components/hud/SystemPanel";
-import { TopLeftHud } from "@/components/hud/TopLeftHud";
-import { PlanDrawer } from "@/components/plan/PlanDrawer";
-import { ProfileModal } from "@/components/plan/ProfileModal";
-import { buildings as buildingDefinitions, opportunities } from "@/data/mockRun";
-import { useLiveTinyfish } from "@/hooks/useLiveTinyfish";
-import { useLocalProfile } from "@/hooks/useLocalProfile";
-import { useRunController } from "@/hooks/useRunController";
-import { profileSummary, rankOpportunities } from "@/lib/scoring";
+import { useEffect, useRef, useState } from 'react';
+import City from './city/City.jsx';
+import { useRunStream } from './state/useRunStream.js';
+import { RunBar } from './ui/RunBar.jsx';
+import { EventLog } from './ui/EventLog.jsx';
+import { SideCard } from './ui/SideCard.jsx';
+import { PlanScreen } from './ui/PlanScreen.jsx';
+import { SystemView } from './ui/SystemView.jsx';
+import { BriefingCard } from './ui/BriefingCard.jsx';
+import { ProfileForm } from './ui/ProfileForm.jsx';
+import { HistoryDrawer } from './ui/HistoryDrawer.jsx';
+import { Guide } from './ui/Guide.jsx';
+import { ServerBanner } from './offline/ServerBanner.jsx';
 
-const cycleOrder = ["day", "dusk", "night", "dusk"];
-const CityScene = lazy(() => import("@/components/city/CityScene").then((module) => ({ default: module.CityScene })));
+const TECH = new URLSearchParams(window.location.search).has('tech');
+const GUIDED = new URLSearchParams(window.location.search).has('guided');
 
-const detectWebGL = () => {
-  try {
-    const canvas = document.createElement("canvas");
-    return Boolean(window.WebGLRenderingContext && (canvas.getContext("webgl2") || canvas.getContext("webgl")));
-  } catch {
-    return false;
-  }
-};
-
-const statusesForRun = (progress, complete, mode) => buildingDefinitions.map((building) => {
-  if (mode === "mock") {
-    return { ...building, status: building.id === "townhall" ? "Mock snapshot" : building.status };
-  }
-  if (complete) return building;
-  const threshold = { nsp: 0.25, state: 0.5, watch: 0.62, private: 0.68, library: 0.78, opportunities: 0.9, cafeteria: 1 }[building.id];
-  if (building.id === "townhall") return { ...building, status: `Running · ${Math.round(progress * 100)}%` };
-  if (progress >= threshold) return building;
-  if (["nsp", "state", "private"].includes(building.id)) return { ...building, status: progress + 0.18 >= threshold ? "Scanning…" : "Queued" };
-  if (building.id === "watch") return { ...building, status: progress + 0.18 >= threshold ? "Verifying…" : "Queued" };
-  if (building.id === "opportunities") return { ...building, status: "Preparing kits…" };
-  return { ...building, status: "Queued" };
-});
+// ?demo plays a run on load and opens the plan when it finishes (rehearsal).
+// ?demo uses replay at 2x; ?demo=live or ?demo=mock pick the mode.
+const DEMO = (() => {
+  const q = new URLSearchParams(window.location.search);
+  if (!q.has('demo')) return null;
+  const v = q.get('demo');
+  return { mode: ['live', 'replay', 'mock'].includes(v) ? v : 'replay', speed: v === 'live' ? 1 : 2 };
+})();
 
 export default function App() {
-  const [themeMode, setThemeMode] = useState("day");
-  const [cycleIndex, setCycleIndex] = useState(0);
-  const [mode, setMode] = useState("replay");
-  const [lite, setLite] = useState(false);
-  const [webglAvailable, setWebglAvailable] = useState(detectWebGL);
+  const { state, playback, start, control, startError, health } = useRunStream();
+  const [selected, setSelected] = useState(null);
+  const [mode, setMode] = useState(DEMO?.mode ?? null);
   const [planOpen, setPlanOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [systemOpen, setSystemOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(() => window.innerWidth > 720);
-  const [selectedBuildingId, setSelectedBuildingId] = useState(null);
-  const [profile, setProfile] = useLocalProfile();
-  const run = useRunController();
-  const liveResult = useLiveTinyfish(mode);
+  const [theme, setTheme] = useState('day'); // day | dusk | cycle
+  const [sysOpen, setSysOpen] = useState(TECH);
+  const [recheck, setRecheck] = useState(null); // Watchtower result for the current plan
+  useEffect(() => setRecheck(null), [state.runId]);
+  const [histOpen, setHistOpen] = useState(false);
+  const [formProfile, setFormProfile] = useState(null); // the profile form (Live runs only)
+  const [formOpen, setFormOpen] = useState(false);
+  const [guided, setGuided] = useState(GUIDED);
+  // a plan shown instead of the live one: a saved run from the history, or a re-judged plan
+  const [view, setView] = useState(null);
+  const [rerunState, setRerunState] = useState(null);
+  useEffect(() => setView(null), [state.runId]);
 
-  useEffect(() => {
-    if (themeMode !== "cycle") return undefined;
-    const timer = window.setInterval(() => setCycleIndex((index) => (index + 1) % cycleOrder.length), 5000);
-    return () => window.clearInterval(timer);
-  }, [themeMode]);
-
-  useEffect(() => {
-    if (!webglAvailable) setLite(true);
-  }, [webglAvailable]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth <= 720) setHistoryOpen(false);
-    };
-    window.addEventListener("resize", handleResize);
-    handleResize();
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  const activeTheme = themeMode === "cycle" ? cycleOrder[cycleIndex] : themeMode;
-  const ranked = useMemo(() => rankOpportunities(opportunities, profile), [profile]);
-  const cityBuildings = useMemo(() => statusesForRun(run.progress, run.complete, mode), [mode, run.complete, run.progress]);
-  const events = useMemo(() => {
-    if (mode !== "live" || liveResult.state === "idle" || liveResult.state === "loading") return run.events;
-    const time = liveResult.checkedAt ? new Date(liveResult.checkedAt).toLocaleTimeString("en-IN", { hour12: false }) : "live";
-    return [...run.events, {
-      id: `live-${liveResult.state}`,
-      time,
-      agent: "Scout",
-      text: liveResult.state === "success" ? `confirmed TinyFish live source: ${liveResult.title}` : "kept replay results active after a safe live-source failure",
-    }];
-  }, [liveResult, mode, run.events]);
-
-  const runStatus = useMemo(() => {
-    if (mode === "live") {
-      if (liveResult.state === "loading") return "Checking NSP live source…";
-      if (liveResult.state === "success") return `Live NSP connected · ${liveResult.title}`;
-      if (liveResult.state === "error") return "Live check unavailable · replay plan active";
-      return "Live connector ready";
+  // the Library and the Librarian open the run history
+  const select = (sel) => {
+    if ((sel?.type === 'building' && sel.id === 'library') || (sel?.type === 'agent' && sel.id === 'librarian')) {
+      setHistOpen(true);
+      setSelected(null);
+      return;
     }
-    if (mode === "mock") return "Mock mode · Offline-ready dataset";
-    return run.complete ? "Run complete · Sources 4/4 done" : `Replay running · ${Math.round(run.progress * 100)}%`;
-  }, [liveResult, mode, run.complete, run.progress]);
+    setSelected(sel);
+  };
 
-  const openBuilding = (id) => {
-    setSelectedBuildingId(id);
+  const openHistory = (entry) => {
+    const verification = Object.fromEntries(entry.plan.items.filter((i) => i.verification).map((i) => [i.opportunityId, i.verification]));
+    setView({
+      plan: entry.plan,
+      kitsById: Object.fromEntries((entry.kits ?? []).map((k) => [k.id, k])),
+      verification,
+      label: `Saved ${entry.mode} run from ${new Date(entry.savedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${entry.fallbackReason ? ` (fallback: ${entry.fallbackReason})` : ''}`,
+      mode: entry.mode,
+      historical: true,
+      historyId: entry.id,
+    });
+    setHistOpen(false);
     setPlanOpen(true);
   };
 
-  const openPlan = () => {
-    setSelectedBuildingId(null);
-    setPlanOpen(true);
+  const rerun = async (profile) => {
+    setRerunState('busy');
+    try {
+      const body = view?.historyId ? { historyId: view.historyId, profile } : { runId: state.runId, profile };
+      const res = await fetch('/api/rejudge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      setView((v) => ({ ...(v ?? { kitsById: state.kitsById, verification: state.verification, mode: state.runMode?.mode }), plan: json.plan, label: v?.label }));
+      setRerunState(null);
+    } catch (err) {
+      setRerunState(`error: re-run failed (${err.message})`);
+    }
   };
+
+  // open the plan once per run when it finishes
+  const openedFor = useRef(null);
+  useEffect(() => {
+    if (state.status === 'complete' && state.plan && openedFor.current !== state.runId) {
+      openedFor.current = state.runId;
+      setPlanOpen(true);
+    }
+  }, [state.status, state.plan, state.runId]);
+
+  // ?demo: start once on load
+  const demoStarted = useRef(false);
+  useEffect(() => {
+    if (!DEMO || demoStarted.current) return;
+    demoStarted.current = true;
+    setPlanOpen(false);
+    start(DEMO.mode, DEMO.speed);
+  }, [start]);
+
+  // default mode comes from the server (MODE in server/.env, else live with a key, else replay)
+  useEffect(() => {
+    if (!mode && health?.defaultMode) setMode(health.defaultMode === 'fake' ? 'mock' : health.defaultMode);
+  }, [health, mode]);
 
   return (
-    <main className={`lookout-app theme-${activeTheme}`} data-testid="lookout-app">
-      <div className="atmosphere-overlay" aria-hidden="true" />
-      {webglAvailable && (
-        <div className={`city-view ${lite ? "is-hidden" : ""}`} aria-hidden={lite}>
-          <CityErrorBoundary onFailure={() => { setWebglAvailable(false); setLite(true); }}>
-            <Suspense fallback={<div className="city-loading" data-testid="city-loading-state">Building opportunity city…</div>}>
-              <CityScene active={!lite} buildings={cityBuildings} theme={activeTheme} paused={run.paused} speed={run.speed} runId={run.runId} onSelectBuilding={openBuilding} />
-            </Suspense>
-          </CityErrorBoundary>
+    <main className="app">
+      <div className="sky" aria-hidden />
+      <City state={state} playback={playback} selected={selected} onSelect={select} theme={theme} />
+      <BriefingCard state={state} />
+      <ServerBanner />
+      <header className="brand">
+        <h1>Lookout</h1>
+        <p>Scholarship Season · sample student: B.Tech CE, 2nd year, OBC, Maharashtra</p>
+        <div className="seg brand__toggle" role="group" aria-label="Theme">
+          {[['day', '☀ Day'], ['dusk', '🌇 Dusk'], ['cycle', '↻ Cycle']].map(([v, l]) => (
+            <button key={v} type="button" aria-pressed={theme === v} className={`seg__btn${theme === v ? ' seg__btn--on' : ''}`} onClick={() => setTheme(v)}>{l}</button>
+          ))}
         </div>
+        <button type="button" className="btn brand__toggle" aria-pressed={sysOpen} onClick={() => setSysOpen((v) => !v)}>
+          ⚙ System view
+        </button>
+        <button type="button" className="btn brand__toggle" aria-pressed={histOpen} onClick={() => setHistOpen((v) => !v)}>
+          🕘 History
+        </button>
+        <button type="button" className="btn brand__toggle" aria-pressed={formOpen} onClick={() => setFormOpen((v) => !v)}>
+          👤 {formProfile ? 'Your profile (Live)' : 'Profile: sample student'}
+        </button>
+      </header>
+      <RunBar
+        state={state}
+        playback={playback}
+        start={(m, s) => start(m, s, m === 'live' ? formProfile : null)}
+        control={control}
+        startError={startError}
+        health={health}
+        mode={mode ?? 'replay'}
+        setMode={setMode}
+        onViewPlan={() => {
+          setView(null);
+          setPlanOpen(true);
+        }}
+      />
+      <EventLog state={state} onSelect={select} />
+      <SideCard selected={selected} state={state} onClose={() => setSelected(null)} />
+      {sysOpen && <SystemView state={state} recheck={recheck} onClose={() => setSysOpen(false)} />}
+      {formOpen && (
+        <ProfileForm
+          value={formProfile}
+          mode={mode ?? 'replay'}
+          onClose={() => setFormOpen(false)}
+          onSave={(p) => {
+            setFormProfile(p);
+            setFormOpen(false);
+          }}
+        />
       )}
-      {(lite || !webglAvailable) && <LiteCityMap buildings={cityBuildings} onSelectBuilding={openBuilding} />}
-
-      <div className="hud-layer">
-        <TopLeftHud
-          profileSummary={profileSummary(profile)}
-          themeMode={themeMode}
-          setThemeMode={setThemeMode}
-          onSystem={() => setSystemOpen(!systemOpen)}
-          onHistory={() => setHistoryOpen(true)}
-          onProfile={() => setProfileOpen(true)}
+      {histOpen && <HistoryDrawer onClose={() => setHistOpen(false)} onOpen={openHistory} />}
+      {planOpen && (
+        <PlanScreen
+          state={state}
+          view={view}
+          onClose={() => setPlanOpen(false)}
+          recheck={view?.historical ? null : recheck}
+          setRecheck={setRecheck}
+          onRerun={rerun}
+          rerunState={rerunState}
         />
-        <ControlBar
-          status={runStatus}
-          mode={mode}
-          setMode={setMode}
-          paused={run.paused}
-          setPaused={run.setPaused}
-          speed={run.speed}
-          setSpeed={run.setSpeed}
-          restart={run.restart}
-          onViewPlan={openPlan}
-        />
-        <LiteToggle lite={lite} setLite={setLite} webglAvailable={webglAvailable} />
-        {!webglAvailable && <p className="webgl-notice" data-testid="webgl-fallback-notice">3D is unavailable on this device. Lite view is active.</p>}
-        <SystemPanel open={systemOpen} onClose={() => setSystemOpen(false)} progress={run.progress} liveState={liveResult.state} />
-        <EventLog events={events} expanded={historyOpen} setExpanded={setHistoryOpen} />
-        <SafetyNotice />
-      </div>
-
-      <PlanDrawer open={planOpen} setOpen={setPlanOpen} selectedBuildingId={selectedBuildingId} opportunities={ranked} mode={mode} />
-      <ProfileModal open={profileOpen} setOpen={setProfileOpen} profile={profile} setProfile={setProfile} />
+      )}
+      {guided && <Guide state={state} onSkip={() => setGuided(false)} />}
+      <p className="safety">Lookout never logs in, never submits forms, and never asks for, enters or stores passwords, OTPs or Aadhaar numbers.</p>
+      <p className="hint">Drag to orbit · scroll to zoom · right-drag to pan · click a building or character</p>
     </main>
   );
 }
